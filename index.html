@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roblox Audio Engine Fixed</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.all.min.js"></script>
+    <style>
+        :root {
+            --rbx-bg: #121415;
+            --rbx-panel: #232527;
+            --rbx-item: #393b3d;
+            --rbx-accent: #00a2ff;
+            --rbx-accent-hover: #31b5ff;
+            --rbx-text: #ffffff;
+            --rbx-text-dim: #bdbebe;
+        }
+
+        * { box-sizing: border-box; transition: all 0.2s ease-in-out; }
+
+        body {
+            background-color: var(--rbx-bg);
+            color: var(--rbx-text);
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .bg-glow {
+            position: fixed;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(0, 162, 255, 0.1) 0%, rgba(0,0,0,0) 70%);
+            z-index: -1;
+            filter: blur(50px);
+            animation: floating 8s infinite alternate;
+        }
+
+        @keyframes floating { 0% { transform: translate(-50%, -50%); } 100% { transform: translate(10%, 20%); } }
+
+        .editor-card {
+            width: 440px;
+            background: var(--rbx-panel);
+            border: 1px solid #454749;
+            border-radius: 4px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+        }
+
+        .nav-bar {
+            background: #191b1d;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #454749;
+        }
+
+        .rbx-logo {
+            width: 22px;
+            height: 22px;
+            background: white;
+            transform: rotate(-10deg);
+            border-radius: 4px;
+            position: relative;
+        }
+        .rbx-logo::after {
+            content: '';
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #191b1d;
+            top: 7px; left: 7px;
+            border-radius: 1px;
+        }
+
+        .main-content { padding: 20px; }
+
+        .upload-slot {
+            background: #191b1d;
+            border: 2px dashed #454749;
+            padding: 25px;
+            text-align: center;
+            cursor: pointer;
+            margin-bottom: 20px;
+        }
+
+        .upload-slot:hover { border-color: var(--rbx-accent); background: #202224; }
+
+        .scroll-area {
+            max-height: 140px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+        }
+
+        .audio-row {
+            background: var(--rbx-item);
+            padding: 10px;
+            margin-bottom: 6px;
+            border-radius: 3px;
+        }
+
+        .audio-row input {
+            background: #191b1d;
+            border: 1px solid #454749;
+            color: #fff;
+            padding: 6px 8px;
+            font-size: 13px;
+            outline: none;
+            width: 100%;
+            margin-top: 5px;
+        }
+
+        .audio-row input:focus { border-color: var(--rbx-accent); }
+
+        .setting { margin-bottom: 18px; }
+        .setting-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            color: var(--rbx-text-dim);
+        }
+
+        .val-text { color: var(--rbx-accent); }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 4px;
+            background: #191b1d;
+            outline: none;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            background: #fff;
+            cursor: pointer;
+            border-radius: 2px;
+        }
+
+        .btn-primary {
+            width: 100%;
+            background: var(--rbx-accent);
+            color: white;
+            border: none;
+            padding: 14px;
+            font-size: 14px;
+            font-weight: 700;
+            text-transform: uppercase;
+            cursor: pointer;
+            border-radius: 3px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn-primary:hover { background: var(--rbx-accent-hover); }
+        .btn-primary:disabled { background: #454749; color: #888; cursor: not-allowed; }
+
+        .spin { animation: rotate 1s linear infinite; }
+        @keyframes rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div class="bg-glow"></div>
+
+<div class="editor-card">
+    <div class="nav-bar">
+        <div style="display:flex; align-items:center; gap:10px;">
+            <div class="rbx-logo"></div>
+            <span style="font-size: 14px; font-weight: 900; letter-spacing: 1px;">ROBLOX AUDIO</span>
+        </div>
+        <div style="width: 8px; height: 8px; background: #00e676; border-radius: 50%; box-shadow: 0 0 8px #00e676;"></div>
+    </div>
+
+    <div class="main-content">
+        <div class="upload-slot" id="dropZone">
+            <i data-lucide="upload-cloud" size="28"></i>
+            <div style="font-size: 13px; font-weight: 700; margin-top: 5px;">ВЫБРАТЬ ФАЙЛЫ</div>
+            <input type="file" id="fileInput" multiple accept="audio/*" style="display:none">
+        </div>
+
+        <div id="audioList" class="scroll-area"></div>
+
+        <div class="setting">
+            <div class="setting-header">
+                <span>Громкость</span>
+                <span class="val-text" id="vTxt">-30.0 dB</span>
+            </div>
+            <input type="range" id="vRng" min="-60" max="10" value="-30" step="0.5">
+        </div>
+
+        <div class="setting">
+            <div class="setting-header">
+                <span>Скорость</span>
+                <span class="val-text" id="sTxt">2.30 x</span>
+            </div>
+            <input type="range" id="sRng" min="0.1" max="5.0" value="2.3" step="0.1">
+        </div>
+
+        <button class="btn-primary" id="goBtn" disabled>
+            <i data-lucide="play" size="18"></i>
+            ЭКСПОРТ В MP3
+        </button>
+    </div>
+</div>
+
+<script>
+    lucide.createIcons();
+
+    const fileInput = document.getElementById('fileInput');
+    const dropZone = document.getElementById('dropZone');
+    const audioList = document.getElementById('audioList');
+    const goBtn = document.getElementById('goBtn');
+    
+    const vRng = document.getElementById('vRng');
+    const vTxt = document.getElementById('vTxt');
+    const sRng = document.getElementById('sRng');
+    const sTxt = document.getElementById('sTxt');
+
+    let filesArray = [];
+
+    vRng.oninput = () => vTxt.innerText = `${parseFloat(vRng.value).toFixed(1)} dB`;
+    sRng.oninput = () => sTxt.innerText = `${parseFloat(sRng.value).toFixed(2)} x`;
+
+    dropZone.onclick = () => fileInput.click();
+
+    fileInput.onchange = (e) => {
+        const newFiles = Array.from(e.target.files);
+        newFiles.forEach(f => {
+            filesArray.push({ 
+                file: f, 
+                id: Math.random().toString(36).substr(2, 9),
+                defaultName: f.name.split('.')[0] + "_Roblox" 
+            });
+        });
+        render();
+    };
+
+    function render() {
+        audioList.innerHTML = filesArray.map((item) => `
+            <div class="audio-row">
+                <div style="font-size: 10px; color: #888;">Исходный: ${item.file.name}</div>
+                <input type="text" class="name-input" data-id="${item.id}" value="${item.defaultName}">
+            </div>
+        `).join('');
+        goBtn.disabled = filesArray.length === 0;
+    }
+
+    goBtn.onclick = async () => {
+        goBtn.disabled = true;
+        goBtn.innerHTML = `<i data-lucide="loader-2" class="spin"></i> СОХРАНЕНИЕ...`;
+        lucide.createIcons();
+
+        // Собираем актуальные имена из инпутов перед стартом
+        const inputs = document.querySelectorAll('.name-input');
+        const nameMap = {};
+        inputs.forEach(input => {
+            nameMap[input.getAttribute('data-id')] = input.value;
+        });
+
+        const speed = parseFloat(sRng.value);
+        const gain = Math.pow(10, parseFloat(vRng.value) / 20);
+
+        for (const item of filesArray) {
+            const finalName = nameMap[item.id] || "audio";
+            await processFile(item.file, finalName, speed, gain);
+        }
+
+        goBtn.innerHTML = `<i data-lucide="check" size="18"></i> ГОТОВО`;
+        setTimeout(() => {
+            goBtn.innerHTML = `<i data-lucide="play" size="18"></i> ЭКСПОРТ В MP3`;
+            goBtn.disabled = false;
+            lucide.createIcons();
+        }, 2000);
+    };
+
+    async function processFile(file, finalName, speed, gain) {
+        const ctx = new AudioContext();
+        const arrayBuffer = await file.arrayBuffer();
+        const audioBuf = await ctx.decodeAudioData(arrayBuffer);
+
+        const offlineCtx = new OfflineAudioContext(audioBuf.numberOfChannels, audioBuf.length / speed, audioBuf.sampleRate);
+        const source = offlineCtx.createBufferSource();
+        const gainNode = offlineCtx.createGain();
+
+        source.buffer = audioBuf;
+        source.playbackRate.value = speed;
+        gainNode.gain.value = gain;
+
+        source.connect(gainNode);
+        gainNode.connect(offlineCtx.destination);
+        source.start(0);
+
+        const renderedBuf = await offlineCtx.startRendering();
+        const mp3Blob = encodeMp3(renderedBuf);
+        
+        const url = URL.createObjectURL(mp3Blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = finalName + ".mp3"; // Теперь имя точно берется из инпута
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
+    function encodeMp3(buffer) {
+        const channels = buffer.numberOfChannels;
+        const mp3encoder = new lamejs.Mp3Encoder(channels, buffer.sampleRate, 128);
+        const mp3Data = [];
+
+        const l = toInt16(buffer.getChannelData(0));
+        const r = channels > 1 ? toInt16(buffer.getChannelData(1)) : l;
+
+        const sampleBlockSize = 1152;
+        for (let i = 0; i < l.length; i += sampleBlockSize) {
+            const left = l.subarray(i, i + sampleBlockSize);
+            const right = r.subarray(i, i + sampleBlockSize);
+            const mp3buf = mp3encoder.encodeBuffer(left, right);
+            if (mp3buf.length > 0) mp3Data.push(mp3buf);
+        }
+        const flush = mp3encoder.flush();
+        if (flush.length > 0) mp3Data.push(flush);
+
+        return new Blob(mp3Data, { type: 'audio/mp3' });
+    }
+
+    function toInt16(floatSamples) {
+        const intSamples = new Int16Array(floatSamples.length);
+        for (let i = 0; i < floatSamples.length; i++) {
+            let s = Math.max(-1, Math.min(1, floatSamples[i]));
+            intSamples[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+        }
+        return intSamples;
+    }
+</script>
+
+</body>
+</html>
